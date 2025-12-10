@@ -837,6 +837,10 @@ impl<'gc> MovieClip<'gc> {
                 // AVM2 does not allow a clip to see while it is executing a frame script.
                 // The goto is instead queued and run once the frame script is completed.
                 self.0.queued_goto_frame.set(Some(frame));
+                if *context.frame_phase == FramePhase::FrameScripts && self.has_frame_script(frame) {
+                    // Add the clip to the "cleanup" queue.
+                    context.frame_script_cleanup_queue.push_back(self);
+                }
             } else {
                 self.run_goto(context, frame, GotoType::Explicit);
             }
@@ -1784,10 +1788,15 @@ impl<'gc> MovieClip<'gc> {
 
             GotoType::ExplicitQueued if self.swf_version() <= 9 => {
                 // Specifically for gotos that were queued because they were
-                // called in a framescript in SWFv9, we *only* run frame
-                // scripts, not a full inner goto frame.
-                self.check_has_pending_script();
-                self.run_frame_scripts(context);
+                // called in a framescript in SWFv9, instead of running
+                // a full inner goto frame, we *only* run framescripts
+                // during the `FrameScripts` phase, and skip the next
+                // `enter_frame` call, so that said framescripts run on
+                // their target frame.
+                //
+                // NOTE: The queued goto's framescript was already added
+                // to the framescript "cleanup" queue in `goto_frame`.
+                self.base().set_skip_next_enter_frame(true);
 
                 // NOTE: FP doesn't use call recursion to implement this, so
                 // having a `nextFrame` on frame 1 and `prevFrame` on frame 2

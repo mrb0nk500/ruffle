@@ -837,7 +837,8 @@ impl<'gc> MovieClip<'gc> {
                 // AVM2 does not allow a clip to see while it is executing a frame script.
                 // The goto is instead queued and run once the frame script is completed.
                 self.0.queued_goto_frame.set(Some(frame));
-                if *context.frame_phase == FramePhase::FrameScripts && self.has_frame_script(frame) {
+                if *context.frame_phase == FramePhase::FrameScripts && self.has_frame_script(frame)
+                {
                     // Add the clip to the "cleanup" queue.
                     context.frame_script_cleanup_queue.push_back(self);
                 }
